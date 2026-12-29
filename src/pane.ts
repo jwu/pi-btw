@@ -29,7 +29,10 @@ import {
 	type TuiMouseEventResult,
 	VStack,
 } from "@earendil-works/pi-tui";
+import { hasNerdFonts } from "./footer.ts";
 import { createGreyer } from "./grey.ts";
+
+export { hasNerdFonts };
 
 type AssistantMessage = ConstructorParameters<typeof AssistantMessageComponent>[0] & {};
 type ThinkingLevel = Parameters<Theme["getThinkingBorderColor"]>[0];
@@ -128,16 +131,6 @@ class IdleStatus {
 	invalidate(): void {}
 }
 
-/** One line computed on every render. */
-/** Nerd Font detection, as pi-powerline does it, so the thinking icon matches the main footer. */
-export function hasNerdFonts(): boolean {
-	if (process.env.PI_NERD_FONTS === "1") return true;
-	if (process.env.PI_NERD_FONTS === "0") return false;
-	if (process.env.GHOSTTY_RESOURCES_DIR || process.env.HERDR_ENV) return true;
-	const terminal = `${process.env.TERM_PROGRAM ?? ""} ${process.env.TERM ?? ""}`.toLowerCase();
-	return ["iterm", "wezterm", "kitty", "ghostty", "alacritty", "herdr"].some((t) => terminal.includes(t));
-}
-
 const THINK_ICON = hasNerdFonts() ? "\uf0e7 " : "";
 const THINK_LABELS: Record<string, string> = { minimal: "min", low: "low", medium: "med", high: "high", xhigh: "xhi", max: "max" };
 const THINK_COLORS: Record<string, string> = {
@@ -155,6 +148,7 @@ export function formatThinkingLevel(theme: Theme, level: string): string {
 	return theme.fg(color, `${THINK_ICON}${THINK_LABELS[level] ?? level}`);
 }
 
+/** One line computed on every render. */
 class LiveLine {
 	constructor(private readonly text: (width: number) => string) {}
 	render(width: number): string[] {

@@ -10,7 +10,8 @@ import { ModelSelectorComponent, SettingsManager } from "@earendil-works/pi-codi
 import { type Component, getKeybindings, matchesKey, type ScrollView, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { type BtwAgent, createBtwAgent, SUMMARY_PROMPT } from "./agent.ts";
 import { type AltScreenTui, acquireAltScreen, type MountedSplit, mountSplit } from "./layout.ts";
-import { BtwPane, formatThinkingLevel, hasNerdFonts } from "./pane.ts";
+import { createContextReader, footerStats, hasNerdFonts } from "./footer.ts";
+import { BtwPane, formatThinkingLevel } from "./pane.ts";
 import { recordMainRenderers, resolveRenderers } from "./renderers.ts";
 import { type Snapshot, takeSnapshot } from "./snapshot.ts";
 
@@ -99,30 +100,6 @@ function hexFg(hex: string, text: string): string {
 	return `\x1b[38;2;${(n >> 16) & 255};${(n >> 8) & 255};${n & 255}m${text}`;
 }
 
-function formatTokens(count: number): string {
-	if (count < 1000) return `${count}`;
-	if (count < 10000) return `${(count / 1000).toFixed(1)}k`;
-	if (count < 1000000) return `${Math.round(count / 1000)}k`;
-	return `${(count / 1000000).toFixed(1)}M`;
-}
-
-/** Left side of the btw footer: snapshot size, btw's context use, and btw's own token use. */
-function footerStats(
-	snapshot: Snapshot,
-	usage: { input: number; output: number; cost: number },
-	context: { tokens: number | null; contextWindow: number } | undefined,
-): string {
-	const parts = [`snapshot ${snapshot.messages} msgs${snapshot.trimmed > 0 ? ` (-${snapshot.trimmed})` : ""}`];
-	if (context && context.contextWindow > 0) {
-		const pct = context.tokens === null ? "?" : `${((context.tokens / context.contextWindow) * 100).toFixed(1)}%`;
-		parts.push(`${pct}/${formatTokens(context.contextWindow)}`);
-	}
-	if (usage.input) parts.push(`↑${formatTokens(usage.input)}`);
-	if (usage.output) parts.push(`↓${formatTokens(usage.output)}`);
-	if (usage.cost) parts.push(`$${usage.cost.toFixed(3)}`);
-	return ` ${parts.join(" ")}`;
-}
-
 async function ask(s: BtwSession, question: string): Promise<boolean> {
 	const agent = await s.agent;
 	if (!agent || s.disposed) return false;
@@ -181,6 +158,7 @@ function open(pi: ExtensionAPI, ctx: ExtensionContext, question: string): void {
 
 	let s!: BtwSession;
 	const usage = { input: 0, output: 0, cost: 0 };
+	const readContext = createContextReader();
 	let agentRef: BtwAgent | undefined;
 	const pane = new BtwPane({
 		tui,
@@ -206,11 +184,10 @@ function open(pi: ExtensionAPI, ctx: ExtensionContext, question: string): void {
 		},
 		footer: (width) => {
 			const session = agentRef?.session;
-			const left = theme.fg("dim", footerStats(snapshot, usage, session?.getContextUsage()));
 			const right = session?.model?.reasoning ? `${formatThinkingLevel(theme, session.thinkingLevel)} ` : "";
 			const rightWidth = visibleWidth(right);
 			const leftRoom = Math.max(0, width - rightWidth - (rightWidth ? 1 : 0));
-			const shown = truncateToWidth(left, leftRoom, theme.fg("dim", "…"));
+			const shown = theme.fg("dim", footerStats(snapshot, usage, readContext(session), leftRoom));
 			return shown + " ".repeat(Math.max(0, width - visibleWidth(shown) - rightWidth)) + right;
 		},
 	});
