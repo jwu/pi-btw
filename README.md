@@ -46,7 +46,7 @@ bun run typecheck
 python3 test/drive.py script.json   # drive pi in a pseudo terminal (needs pyte)
 ```
 
-Commits follow [Conventional Commits](https://www.conventionalcommits.org) (checked by a commit-msg hook). `bun run release` publishes a new version with semantic-release: `fix:` bumps the patch, `feat:` the minor, and `feat!:` / `BREAKING CHANGE` the major version.
+Commits follow [Conventional Commits](https://www.conventionalcommits.org) (checked by a commit-msg hook). Run the Release workflow manually on `main` with `mode=preview`, then `mode=publish` for the same commit. It uses npm OIDC and semantic-release. `fix:` bumps the patch, `feat:` the minor, and `feat!:` / `BREAKING CHANGE` the major version.
 
 ## License
 
